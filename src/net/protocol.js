@@ -1,6 +1,6 @@
 // Only presentation data crosses the wire. The referee keeps all geometry,
 // collision samples, timers and scores at their original precision.
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 export const RETURN_MS = 20_000;
 export const isToken = s => typeof s === 'string' && /^[\w-]{22}$/.test(s);
 const coord = n => Math.round(n * 256);
@@ -30,7 +30,7 @@ function unpackTrail(points) {
 export function encodeFrame(run, events, round, ack) {
   const players = run.players.map(p => ({ ...p, trail: packTrail(p.trail) }));
   const enemies = run.enemies.map(e => [
-    e.id, e.type, coord(e.x), coord(e.z), angle(e.heading), e.phase, e.remaining
+    e.id, e.type, coord(e.x), coord(e.z), angle(e.heading), e.phase, e.remaining, e.owner ?? null
   ]);
   const stats = { ...run.stats };
   if (run.status === 'running') delete stats.bestPolygon;
@@ -42,8 +42,8 @@ export function encodeFrame(run, events, round, ack) {
 
 export function decodeFrame({ run }) {
   for (const player of run.players) player.trail = unpackTrail(player.trail);
-  run.enemies = run.enemies.map(([id, type, x, z, heading, phase, remaining]) => ({
-    id, type, x: x / 256, z: z / 256, heading: heading / 10000, phase, remaining
+  run.enemies = run.enemies.map(([id, type, x, z, heading, phase, remaining, owner]) => ({
+    id, type, x: x / 256, z: z / 256, heading: heading / 10000, phase, remaining, owner
   }));
   return run;
 }

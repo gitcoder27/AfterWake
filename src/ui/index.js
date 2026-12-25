@@ -1,5 +1,7 @@
 import {hud,bindHUD} from './hud.js';
+import {liveNotice,playActive} from '../game-lifecycle.js';
 import {page,modes,modeLabel,number} from './pages.js';
+import {bindTouchControls} from '../input/touch.js';
 
 const fire = (type,value) => window.dispatchEvent(new CustomEvent('aw:action',{detail:{type,value}}));
 const controls = 'button:not(:disabled), input:not(:disabled), summary';
@@ -13,8 +15,8 @@ function screenKey(v) {
     case 'settings': return 'settings:'+JSON.stringify(v.settings)+v.fullscreen;
     case 'rooms': return 'rooms:'+JSON.stringify([v.networkAvailable,v.room?.phase,v.room?.seats,
       v.room?.canStart,v.room?.locked,v.room?.invite,v.room?.ready,v.room?.isHost]);
-    case 'pause': return 'pause:'+Boolean(v.isOnline);
-    case 'results': return 'results:'+v.run?.seed;
+    case 'pause': return 'pause:'+Boolean(v.isOnline)+':'+v.graphicsAvailable;
+    case 'results': return 'results:'+v.run?.seed+':'+v.room?.phase;
     default: return v.screen;
   }
 }
@@ -23,10 +25,16 @@ function identity(el) {
 }
 export function createUI(root) {
   let view, mode='slice', signature, updateHUD;
-  const pointers = new Map();
   const controller = new AbortController();
   const listen = (el,type,fn) => el.addEventListener(type,fn,{signal:controller.signal});
   const $ = selector => root.querySelector(selector);
+  const touch = bindTouchControls(root,{
+    send:(code,down,cancel)=>fire('input',{code,down,cancel}),
+    reset:()=>fire('input-reset'),
+    enabled:()=>Boolean(view&&playActive(view))&&
+      view.run.players.some(p=>p.id===view.playerId&&!p.knocked&&!p.offer?.length)&&!$('.pick'),
+    orientation:matchMedia('(orientation: portrait)'),
+  });
   const focusables = () => [...root.querySelectorAll(controls)].filter(el => el.getClientRects().length && el.tabIndex>=0);
   function updateRecord() {
     const record=$('.high-score');
@@ -46,11 +54,6 @@ export function createUI(root) {
     const value=key==='quality'?cycle(['auto','high','low'],prev,dir):!prev;
     fire('change-setting',{key,value});
   }
-  function clearContacts() {
-    for(const {code} of pointers.values()) fire('input',{code,down:false});
-    pointers.clear();
-    root.querySelectorAll('.pressed').forEach(el=>el.classList.remove('pressed'));
-  }
   function render(v) {
     if (!view && ids.includes(v.mode)) mode=v.mode;
     const same=view?.screen===v.screen && !(v.screen==='rooms' &&
@@ -59,13 +62,13 @@ export function createUI(root) {
     view=v;
     if (signature!==next) {
       signature=next;
-      clearContacts();
+      touch.clear();
       const focused=same && root.contains(document.activeElement)?identity(document.activeElement):null;
       const scroll=same?$('.sheet-wrap')?.scrollTop:0;
       const expanded=same && $('.license')?.open;
       if (v.screen==='play' && v.run && ids.includes(v.run.mode)) mode=v.run.mode;
       root.dataset.screen=v.screen;
-      root.innerHTML=v.screen==='play'?hud:page(v,mode);
+      root.innerHTML=(v.screen==='play'?hud:page(v,mode))+'<p class="live-notice" role="status"></p>';
       updateHUD=v.screen==='play'?bindHUD(root):null;
       if (!updateHUD) {
         if (expanded && $('.license')) $('.license').open=true;
@@ -80,10 +83,17 @@ export function createUI(root) {
         updateRecord();
       }
     }
-    if (updateHUD) updateHUD(v);
-    if (v.screen==='rooms') {
-      const message=$('.network-message');
-      if (message && message.textContent!==(v.networkMessage||'')) message.textContent=v.networkMessage||'';
+    if (updateHUD) {
+      const p=v.run?.players.find(rider=>rider.id===v.playerId);
+      if (!p || p.knocked || p.offer?.length || !playActive(v)) touch.clear();
+      updateHUD(v);
+    }
+    const notice=$('.live-notice');
+    const message=liveNotice(v);
+    if(notice&&notice.textContent!==message)notice.textContent=message;
+    if (v.screen==='rooms'||v.screen==='results') {
+      const status=$('.network-message');
+      if (status && status.textContent!==(v.networkMessage||'')) status.textContent=v.networkMessage||'';
     }
   }
   listen(root,'click',e=>{
@@ -146,25 +156,5 @@ export function createUI(root) {
       next.scrollIntoView({block:'nearest',inline:'nearest'});
     }
   });
-  listen(root,'pointerdown',e=>{
-    const button=e.target.closest('button[data-code]');
-    if (!button || view.screen!=='play' || $('.pick')) return;
-    e.preventDefault();
-    const code=button.dataset.code;
-    button.setPointerCapture(e.pointerId);
-    button.classList.add('pressed');
-    pointers.set(e.pointerId,{code,button});
-    fire('input',{code,down:true});
-  });
-  function release(e) {
-    const held=pointers.get(e.pointerId);
-    if (!held) return;
-    pointers.delete(e.pointerId);
-    if ([...pointers.values()].some(p=>p.code===held.code)) return;
-    held.button.classList.remove('pressed');
-    fire('input',{code:held.code,down:false});
-  }
-  for(const type of ['lostpointercapture','pointerup','pointercancel']) listen(root,type,release);
-  listen(window,'blur',clearContacts);
-  return {render,destroy(){clearContacts();controller.abort();root.replaceChildren()}};
+  return {render,clearContacts:touch.clear,destroy(){touch.destroy();controller.abort();root.replaceChildren()}};
 }

@@ -245,6 +245,16 @@ h1{font-size:clamp(2rem,4.1vw,3rem);line-height:1.07;letter-spacing:-.055em}
 .guide:not(:empty){bottom:max(env(safe-area-inset-bottom),5.8%);font-size:clamp(.98rem,1.35vw,1.19rem)}
 .pickup:not(:empty){top:calc(var(--hud-y) + 74px);font-size:1.04rem;color:var(--amber);white-space:pre-wrap}
 .pickup[data-tone=danger]{color:var(--warm)}
+.live-notice:empty{display:none}
+#game-ui>.live-notice:not(:empty){
+  position:absolute;z-index:5;left:50%;transform:translateX(-50%);
+  top:calc(max(16px,env(safe-area-inset-top)) + 60px);width:max-content;max-width:90%;
+  padding:.55rem .85rem;border:1px solid var(--amber);border-radius:8px;
+  color:var(--amber);background:var(--ink);text-align:center;pointer-events:none;font-size:.93rem
+}
+#game-ui:not([data-screen=play])>.live-notice:not(:empty){
+  top:auto;bottom:max(12px,env(safe-area-inset-bottom))
+}
 .touch-pad{display:none}
 .is-picking>.flight-data,.is-picking>.pickup,.is-picking>.guide,.is-picking>.teammates,.is-picking>.touch-pad{display:none}
 .upgrade{width:min(100%,590px);text-shadow:none}
@@ -265,22 +275,33 @@ h1{font-size:clamp(2rem,4.1vw,3rem);line-height:1.07;letter-spacing:-.055em}
 }
 @media (pointer:coarse){
   .key-guide,.enter,.cta .enter,.back kbd{display:none}
-  .touch-pad{
-    position:absolute;bottom:max(16px,env(safe-area-inset-bottom));left:max(12px,env(safe-area-inset-left));
-    right:max(12px,env(safe-area-inset-right));display:flex;gap:8px;align-items:center
-  }
-  .touch-pad button{
-    width:clamp(46px,14vw,72px);height:clamp(52px,9vh,72px);touch-action:none;background:#062139db;
-    border:1px solid #b1eee994;border-radius:14px;font-size:.92rem;box-shadow:0 4px 14px #06182a44;
-    -webkit-touch-callout:none
-  }
-  .touch-pad button:nth-child(3){margin-left:auto}
-  .touch-pad .glyph{width:28px;height:28px}
-  .touch-pad [data-code=Space]{color:var(--aqua)}
-  .touch-pad button.pressed{background:var(--aqua);color:var(--ink)}
-  .guide:not(:empty){bottom:calc(max(16px,env(safe-area-inset-bottom)) + clamp(52px,9vh,72px) + 12px)}
   .cta,.alt{justify-content:center}
   .alt span{flex:none}
+}
+@media (any-pointer:coarse){
+  .hud{
+    --touch-bottom:max(16px,calc(env(safe-area-inset-bottom) + 6px));
+    --touch-height:clamp(52px,9vh,72px);
+    --touch-width:clamp(44px,14vw,72px);
+  }
+  .touch-pad{
+    position:absolute;bottom:var(--touch-bottom);
+    left:max(12px,calc(env(safe-area-inset-left) + 6px));right:max(12px,calc(env(safe-area-inset-right) + 6px));
+    display:grid;align-items:center;
+    grid-template-columns:repeat(2,minmax(0,var(--touch-width))) minmax(0,1fr) repeat(3,minmax(0,var(--touch-width)));
+    gap:clamp(4px,1.7vw,8px);touch-action:none;
+  }
+  .touch-pad button{
+    width:100%;height:var(--touch-height);min-width:0;touch-action:none;background:#062139db;
+    border:1px solid #b1eee994;border-radius:12px;font-size:clamp(.72rem,2.7vw,.92rem);
+    box-shadow:0 4px 14px #06182a44;-webkit-touch-callout:none;
+    -webkit-user-select:none;user-select:none;
+  }
+  .touch-pad button:nth-child(3){grid-column:4}
+  .touch-pad .glyph{width:clamp(20px,6vw,28px);height:clamp(20px,6vw,28px)}
+  .touch-pad [data-code=Space]{flex-direction:column;gap:0;color:var(--aqua);font-size:.72rem}
+  .touch-pad button.pressed{background:var(--aqua);color:var(--ink);transform:none}
+  .guide:not(:empty){bottom:calc(var(--touch-bottom) + var(--touch-height) + 10px)}
 }
 @media (min-aspect-ratio:2/1){
   .title-block{width:min(45vw,88vh)}
@@ -390,9 +411,9 @@ h1{font-size:clamp(2rem,4.1vw,3rem);line-height:1.07;letter-spacing:-.055em}
   .timeline span{font-size:.6rem}
   .pickup:not(:empty){top:calc(var(--hud-y) + 56px);font-size:.84rem}
 }
-@media (max-height:595px) and (orientation:landscape) and (pointer:coarse){
-  .touch-pad button{width:clamp(44px,9vw,62px)}
-  .guide:not(:empty){left:47%;max-width:32vw;font-size:.8rem;bottom:max(14px,env(safe-area-inset-bottom))}
+@media (max-height:595px) and (orientation:landscape) and (any-pointer:coarse){
+  .hud{--touch-width:clamp(44px,9vw,62px)}
+  .guide:not(:empty){max-width:min(66vw,355px);font-size:.8rem;bottom:calc(var(--touch-bottom) + var(--touch-height) + 10px)}
 }
 @media (max-height:350px) and (orientation:landscape){
   .title-block{min-height:0;width:min(60vw,85vh)}

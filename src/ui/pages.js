@@ -119,7 +119,7 @@ function paused(v) {
   return wrapper(`
     ${heading(online ? 'Private room · Live' : 'Bellwater Basin',online ? 'Run menu' : 'Paused')}
     <p class="subtitle">${online?'Your crew is still on the water. The run continues.':`${clock(v.run?.duration-v.run?.time)} left · ${number(v.run?.score)} points`}</p>
-    ${primary('resume','Resume')}
+    ${primary('resume','Resume','play',!online&&!v.graphicsAvailable?'disabled':'')}
     ${online ? secondary('leave-room','Leave room','back') : secondary('retry','Restart run','retry')}
     ${menuControls()}
     ${online?'':linkButton('menu','End run & return to title','back')}
@@ -147,8 +147,11 @@ function results(v) {
     </div>
     <div class="counts"><span><b>${number(stats.shattered)}</b> rays</span><span><b>${number(stats.choruses)}</b> chorus${stats.choruses===1?'':'es'}</span>
       <span>${online?`<b>${number(stats.stitches)}</b> stitches`:`<b>${number(stats.seals)}</b> loops`}</span></div>
-    ${primary('retry',online?'Ready again':'Play again','retry')}
-    ${online?secondary('leave-room','Leave room','back'):secondary('start','New tide','tide')}
+    ${online&&v.room?.phase==='lobby'?'<p class="waiting" role="status">Your crew is waiting in the lobby. Take your time.</p>':''}
+    ${online&&!v.room?'<p class="waiting" role="status">Room closed. Keep reading your score before leaving.</p>':''}
+    ${online?'<p class="network-message" role="status"></p>':''}
+    ${primary('retry',online?(v.room?'Ready again':'Find a room'):'Play again','retry')}
+    ${online?secondary('leave-room',v.room?'Leave room':'Dismiss','back'):secondary('start','New tide','tide')}
     ${back('menu','Title screen')}
   `,'results');
 }
@@ -170,7 +173,7 @@ function rooms(v,mode) {
     return wrapper(`
       ${heading('2–4 riders','Private room')}
       ${available == null ? '<p class="subtitle" role="status">Checking the room server…</p>' : !available ?
-        `<p class="subtitle" role="status">Private rooms need the Afterwake server. Solo is ready to play here.</p>${primary('start','Play solo')}` :
+        `<p class="subtitle" role="status">Private rooms need the Afterwake server. Solo is ready to play here.</p>${v.roomProbeable?primary('probe-rooms','Try again','retry')+secondary('start','Play solo','play'):primary('start','Play solo')}` :
         `<p class="subtitle">Create a room to get a private link, or paste an invite to join a friend.</p>
         ${primary('host','Create room','plus')}
         <form class="join-form">
@@ -178,7 +181,8 @@ function rooms(v,mode) {
           <div class="input-row"><input id="join-invite" name="invite" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" required maxlength="2048" placeholder="Paste invite link" value="${esc(v.inviteToken)}">
           <button type="submit" class="mini" data-action="join">Join</button></div>
         </form>
-        <p class="network-message" role="status"></p>`}
+        `}
+      <p class="network-message" role="status"></p>
       ${back('menu','Title screen')}
     `, 'room');
   }

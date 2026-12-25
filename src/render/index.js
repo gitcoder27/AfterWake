@@ -3,17 +3,28 @@ import {Chase,Batch} from './view.js';
 import {webGL} from './sea.js';
 import {canvas2D} from './fallback.js';
 import {ray,rider} from './actors.js';
-import {anchors,Captures,indicators,wake} from './wake.js';
+import {anchors,Captures,catchMarker,indicators,wake} from './wake.js';
 
-export function createRenderer(canvas) {
+export function createRenderer(canvas,{onAvailability=()=>{}}={}) {
   const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,depth:true,powerPreference:'high-performance'});
   const sky=paintSky(gl&&gl.getParameter(gl.MAX_TEXTURE_SIZE)>=8192?8192:4096);
   const cam=new Chase(), captures=new Captures();
   const ground=new Batch(30000),body=new Batch(8500),fx=new Batch(3500);
   let engine=gl?webGL(gl,sky):canvas2D(canvas,sky);
   let stop=false, lost=false;
-  function suspend(event){event.preventDefault();lost=true;}
-  function restore(){if(stop)return;engine=webGL(gl,sky);lost=false;}
+  function suspend(event){
+    event.preventDefault();
+    if(stop||lost)return;
+    lost=true;
+    onAvailability(false);
+  }
+  function restore(){
+    if(stop||!lost)return;
+    // Do not tell the game restoration succeeded until its GPU resources exist.
+    try{engine=webGL(gl,sky)}catch{return}
+    lost=false;
+    onAvailability(true);
+  }
   canvas.addEventListener('webglcontextlost',suspend);
   canvas.addEventListener('webglcontextrestored',restore);
   let slow=0,fast=0,automaticLow=false,budget=1650000;
@@ -58,6 +69,7 @@ export function createRenderer(canvas) {
     // Keep teammates and the pilot legible when crossing a huge boss wing.
     body.pilot=run.boss?body.n:0;
     for(const p of run.players)rider(cam,ground,body,fx,p,p.id===player.id);
+    if(!cam.menu&&options.markCatch)catchMarker(cam,fx,run.enemies||[],player);
     if(!cam.menu)indicators(cam,fx,run.enemies||[],player,run.boss);
     engine.paint(cam,ground,body,fx);
   }

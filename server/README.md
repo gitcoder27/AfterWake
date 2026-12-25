@@ -58,6 +58,7 @@ shares that allowance. These caps are safeguards, not tested capacity claims.
 - Invitations and idle lobbies expire after ten minutes. The lobby host can
   rotate an invite, lock entry, or remove a guest and invalidate their URL.
   All seated riders must be present and ready. No joining a running game.
+- Protocol 2 includes the targeted rider in compact enemy snapshots. Refresh clients after updating both client and server; version 1 clients must not join version 2 rooms.
 - Controls and increasing sequence numbers are the only movement authority
   the client submits. The server steps at 60 Hz; it batches events and sends
   complete, compact presentation frames at 20 Hz. The client interpolates

@@ -1,9 +1,10 @@
 import {icon} from './art.js';
+import {bellFeedback,incomingWarning} from './cues.js';
 import {clock, esc, iconButton, key, number} from './pages.js';
 
 const directions = [
   ['KeyA', icon('left'), 'Carve left'], ['KeyD', icon('right'), 'Carve right'],
-  ['KeyS','Tight','Turn tight'], ['KeyW','Wide','Turn wide'], ['Space',icon('dash'),'Dash'],
+  ['KeyS','Tight','Turn tight'], ['KeyW','Wide','Turn wide'], ['Space',icon('dash')+'<span>Dash</span>','Dash'],
 ];
 const touchPad = directions.map(([code,label,text]) =>
   `<button type="button" tabindex="-1" data-code="${code}" aria-label="${text}">${label}</button>`).join('');
@@ -56,7 +57,7 @@ function feedback(event, playerId) {
   if (e.playerId != null && e.playerId !== playerId && !e.stitch &&
       e.type !== 'boss' && e.type !== 'lastLight') return '';
   switch (e.type) {
-    case 'boss': return 'Bell struck  +500';
+    case 'boss': return bellFeedback(e);
     case 'lastLight': return 'Last Light · Hull restored';
     case 'revive': return 'Back on the water';
     case 'hit': return e.blocked?'Shell saved you':`${e.source === 'needle'?'Needle':'Ray'} hit · −1 hull`;
@@ -74,7 +75,7 @@ function feedback(event, playerId) {
 
 function lesson(v,p,touch) {
   if (p?.knocked) return p.respawn>0?`Recovery in ${Math.ceil(p.respawn)}s`:'Waiting for rescue';
-  const {boss, stats, enemies} = v.run;
+  const {boss, enemies} = v.run;
   if (boss) {
     const left = Math.max(0, 3-boss.hits);
     if (boss.hit) return `${left} bell${left===1?'':'s'} left`;
@@ -83,17 +84,12 @@ function lesson(v,p,touch) {
   }
   const team = v.run.players.find(r => r.knocked && r.connected);
   if (team) return `Loop Rider ${team.id+1} to rescue`;
-  const warning=enemies?.find(e => e.phase==='warn' && (e.owner == null || e.owner===p.id));
+  const warning=incomingWarning(enemies,p.id);
   if (warning) return warning.type==='needle'?'Needle incoming · Leave the lane':'Incoming · Leave the lane';
-  if (v.lastEvent?.type==='seal' && v.lastEvent.count===0 && !v.lastEvent.stitch) return 'Keep the rays inside your loop.';
-  if (v.guide?.stage==='first') {
-    if (!stats?.shattered) return 'Put the rays inside your loop.';
-    return stats.seals===1 && v.run.time - (v.run.firstCatch || 0)<5
-      ? 'Glide forward. Try the opposite turn.' : '';
-  }
+  if (v.guide?.stage === 'catch') return v.guide.text;
   if (touch) {
-    if (v.guide?.stage === 'turn') return 'Hold ‹ or › to carve a full circle.';
-    if (v.guide?.stage === 'tighten') return 'Hold Tight to turn sharper. Tap » to dash.';
+    if (v.guide?.stage === 'turn') return 'Hold the left or right arrow to carve a full circle.';
+    if (v.guide?.stage === 'tighten') return 'Hold Tight with an arrow to turn sharper. Tap Dash.';
   }
   if (v.isOnline && v.run.time<8) return 'Cross a friend’s wake twice to Stitch.';
   return v.guide?.text || '';
@@ -107,7 +103,7 @@ export function bindHUD(root) {
   const plates = root.querySelectorAll('.plates i');
   const reserve = root.querySelector('.reserve'), meter = root.querySelector('.dash-level i');
   const zone = root.querySelector('.pick-zone'), area = root.querySelector('.hud');
-  const touch = matchMedia('(pointer: coarse)');
+  const touch = matchMedia('(any-pointer: coarse)');
   let lastOffer = '', lastEffect = '';
   return v => {
     const r = v.run, p = r?.players.find(rider => rider.id===v.playerId);
