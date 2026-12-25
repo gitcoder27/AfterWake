@@ -10,8 +10,11 @@
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "start": "node server/index.js",
-    "test": "node --test src/sim/*.test.js src/audio/*.test.js server/*.test.js",
-    "test:browser": "node tests/browser/smoke.mjs"
+    "test": "node --test src/sim/*.test.js src/audio/*.test.js src/input/*.test.js src/ui/*.test.js server/*.test.js",
+    "test:browser": "node tests/browser/smoke.mjs",
+    "test:touch": "node tests/browser/touch.mjs",
+    "test:onboarding": "node tests/browser/onboarding.mjs",
+    "test:reliability": "node tests/browser/reliability.mjs"
   },
   "dependencies": {
     "three": "0.181.1",

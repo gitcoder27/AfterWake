@@ -29,8 +29,11 @@ export function takeInvite() {
   return invite;
 }
 
+export function canProbeRooms() {
+  return allowedOrigin() && typeof WebSocket === 'function';
+}
 export async function probeRooms() {
-  if (!allowedOrigin() || typeof WebSocket !== 'function') return false;
+  if (!canProbeRooms()) return false;
   try {
     const res = await fetch('/healthz', {
       cache: 'no-store', redirect: 'error', credentials: 'omit', signal: AbortSignal.timeout(2500)
@@ -43,7 +46,20 @@ export async function probeRooms() {
 
 const noop = () => {};
 const unavailable = 'Private rooms need the Afterwake server. Solo is available here.';
-export function createRoomClient({ onState = noop, onRun = noop, onStatus = noop } = {}) {
+export function createRoomClient({ onState = noop, onRun = noop, onStatus = noop, onConnection = noop } = {}) {
+  let connection = 'idle';
+  function setConnection(next) {
+    if (next === connection) return;
+    connection = next;
+    onConnection(next);
+  }
+  function joined() {
+    // A returning running seat isn't playable until an authoritative frame.
+    clearTimeout(timeout);
+    retryUntil = attempt = 0;
+    setConnection('connected');
+    onStatus('');
+  }
   let socket, room, resume, timeout, pulse, retry;
   let retryUntil = 0, attempt = 0, visible = true, latency = 0;
   let seq, edge, pendingDash, bits, run, prev, arrived, nextPing, lastPacket;
@@ -69,11 +85,12 @@ export function createRoomClient({ onState = noop, onRun = noop, onStatus = noop
     ws?.close();
     resetRound();
     if (room) { room = null; onState(null); }
+    setConnection('idle');
     onStatus(message);
   }
 
   function postInput() {
-    if (!visible || !room || room.phase !== 'running' || !run || run.status !== 'running') return;
+    if (connection !== 'connected' || !visible || !room || room.phase !== 'running' || !run || run.status !== 'running') return;
     const age = Math.max(0, performance.now() - arrived);
     const tick = run.tick + Math.round((age + latency) * .06) + 1;
     send({ type: 'input', round: room.round, tick, seq: ++seq, edge, held: bits & 15 });
@@ -96,11 +113,10 @@ export function createRoomClient({ onState = noop, onRun = noop, onStatus = noop
       case 'refused': stop(m.message); break;
       case 'seat':
         if (m.v !== PROTOCOL || !isToken(m.resume)) return stop('Incompatible game version.');
-        clearTimeout(timeout);
         resume = m.resume;
-        retryUntil = attempt = nextPing = 0;
+        nextPing = 0;
         resetRound();
-        onStatus('');
+        clearInterval(pulse);
         pulse = setInterval(heartbeat, 1000 / 30);
         break;
       case 'state': {
@@ -111,8 +127,10 @@ export function createRoomClient({ onState = noop, onRun = noop, onStatus = noop
           ? location.origin + location.pathname + '#crew=' + room.invite : null;
         onState(room);
         if (room?.phase === 'running' &&
-          ((!visible && entering) || (visible && !room.seats.find(s => s.id === room.seatId)?.connected)))
+          ((!visible && (entering || connection !== 'connected')) ||
+           (visible && !room.seats.find(s => s.id === room.seatId)?.connected)))
           send({ type: 'focus', round: room.round, visible });
+        if (room.phase === 'lobby' && connection !== 'connected') joined();
         break;
       }
       case 'frame': {
@@ -125,6 +143,7 @@ export function createRoomClient({ onState = noop, onRun = noop, onStatus = noop
         // effects still waiting in the server's three-tick event batch.
         if (prev) run.events = run.events.filter(e => e.id > prev.eventSeq);
         onRun(run, room.playerId);
+        if (connection !== 'connected') joined();
         break;
       }
       case 'pong':
@@ -146,6 +165,7 @@ export function createRoomClient({ onState = noop, onRun = noop, onStatus = noop
     const wait = Math.min(2500, 250 * 2 ** attempt++);
     if (performance.now() + wait >= retryUntil)
       return stop('Lost the room. Join the next lobby or play Solo.');
+    setConnection('reconnecting');
     onStatus('Connection lost. Returning to your seat…');
     retry = setTimeout(() => connect({ type: 'resume', resume }), wait);
   }
@@ -159,7 +179,7 @@ export function createRoomClient({ onState = noop, onRun = noop, onStatus = noop
       endpoint.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
       ws = socket = new WebSocket(endpoint.href);
     } catch { return stop(unavailable); }
-    if (!resume) onStatus('Connecting…');
+    if (!resume) { setConnection('connecting'); onStatus('Connecting…'); }
     timeout = setTimeout(() => lost(ws), 4500);
     ws.onopen = () => { if (ws === socket) send({ ...auth, v: PROTOCOL }); };
     ws.onmessage = event => {
@@ -187,7 +207,7 @@ export function createRoomClient({ onState = noop, onRun = noop, onStatus = noop
     rotate: () => send({ type: 'rotate' }),
     kick: id => send({ type: 'kick', id }),
     input(value) {
-      if (!visible || !socket || room?.phase !== 'running') return;
+      if (connection !== 'connected' || !visible || !socket || room?.phase !== 'running') return;
       const next = value & 31;
       if (next === bits) return;
       if ((next & 16) && !(bits & 16)) { edge++; pendingDash = seq + 1; }
@@ -196,16 +216,17 @@ export function createRoomClient({ onState = noop, onRun = noop, onStatus = noop
     },
     upgrade(id) {
       const player = run?.players[room?.playerId];
-      if (player?.offer) send({ type: 'upgrade', round: room.round, id, until: player.offerUntil });
+      if (connection === 'connected' && player?.offer) send({ type: 'upgrade', round: room.round, id, until: player.offerUntil });
     },
     focus(value) {
       if (visible === !!value) return;
       visible = !!value;
       if (visible) lastPacket = performance.now();
       bits = pendingDash = 0;
-      if (room?.phase === 'running') send({ type: 'focus', visible, round: room.round });
+      if (connection === 'connected' && room?.phase === 'running') send({ type: 'focus', visible, round: room.round });
     },
     view(now = performance.now()) {
+      if (connection !== 'connected') return run;
       return renderView(run, prev, room?.playerId, now - arrived, latency, bits & 15, pendingDash);
     },
     leave() {

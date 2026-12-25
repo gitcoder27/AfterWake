@@ -1,12 +1,13 @@
 # Afterwake
 
-A keyboard-first 3D surf survival game. Carve across your own wake and the water opens onto the drowned city below. Catch glass rays inside the loop. With a friend, cross each other's wakes twice to close a shared Stitch.
+A 3D surf survival game with keyboard and touch controls. Carve across your own wake and the water opens onto the drowned city below. Catch glass rays inside the loop. With a friend, cross each other's wakes twice to close a shared Stitch.
 
 ## Play
 
 - **Solo** works without a server after the page or downloadable standalone HTML loads. Enter or choose Play solo. Hold A/D or Left/Right to carve, W/Up to stretch, S/Down to tighten, Space to dash. Press 1/2 to choose an offered upgrade. Esc/P pauses solo; M toggles sound; F toggles fullscreen when the browser allows it. Retry keeps the run seed. The settings include lowered render quality, reduced motion, and contrast controls.
+- **Phone or tablet:** use the bottom left/right arrows to carve a circle, hold Tight or Wide with a steering thumb to adjust your turn, and tap Dash with another finger. Let go to straighten. The game clears held touch controls when a contact is cancelled, you rotate or leave the page, or a menu or upgrade opens.
 - **Private co-op** needs the optional Afterwake Node server. Use Create room, share the private invite only with intended players, then ready/start. Standalone and static-only delivery do not host rooms. There's no public room directory or chat.
-- Modes: First tide is the 75-second practice run, Basin run is a three-minute arena and boss run, and Long vigil is a six-minute survival run. Your own browser keeps local settings and best scores. No login or tracking required for solo.
+- Modes: First tide is the 75-second practice run, Basin run is a three-minute arena and boss run, and Long vigil is a six-minute survival run. Your own browser keeps local settings, best scores, and a single flag that stops the first-catch lesson once learned. No login or tracking required for solo.
 
 ## Run a local copy
 
@@ -30,7 +31,7 @@ For friends on other networks, the same build needs a reachable Node host with H
 
 - `src/sim/`: shared deterministic gameplay and loop geometry.
 - `src/render/`: original procedural 3D scenery and effects.
-- `src/ui/`, `src/audio/`, `src/main.js`: keyboard experience, sound and integration.
+- `src/input/`, `src/ui/`, `src/audio/`, `src/main.js`: keyboard and touch controls, sound and integration.
 - `server/`, `src/net/`: optional authoritative room transport.
 - `tests/browser/`: browser acceptance.
 - [Design pack](docs/README.md): design baseline. Its numbers were proposals, not performance claims.

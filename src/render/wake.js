@@ -141,6 +141,30 @@ export class Captures {
   }
 }
 
+// A quiet, static bracket on a nearby visible, non-attacking Skate. This
+// changes neither ray motion nor any scoring/geometry on either renderer.
+export function catchTarget(cam,enemies,player){
+  let chosen=null,nearest=22*22;
+  for(const e of enemies){
+    if(e.type!=='skate'||e.phase!=='swim')continue;
+    const dist=(e.x-player.x)**2+(e.z-player.z)**2;
+    if(dist>=nearest)continue;
+    const [x,y,d]=cam.project(e.x,.33,e.z);
+    if(d<=.2||Math.abs(x)>.80||Math.abs(y)>.72)continue;
+    chosen=e;nearest=dist;
+  }
+  return chosen;
+}
+export function catchMarker(cam,fx,enemies,player){
+  const e=catchTarget(cam,enemies,player);
+  if(!e)return;
+  for(let i=0;i<4;i++){
+    const a=i*TAU/4+.18;
+    fx.arc(e.x,e.z,2.1,.27,ink,.95,a,a+1.08,12,.10);
+    fx.arc(e.x,e.z,2.1,.13,white,1,a,a+1.08,12,.12);
+  }
+}
+
 export function indicators(cam,fx,enemies,player,boss){
   const list=[];
   const collect=(e,isBoss)=>{
